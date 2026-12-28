@@ -1,0 +1,57 @@
+package main;
+option bitmap = binary;
+
+type Trace = fixed(6) numeric ascii;
+
+type Pan = llvar(19) numeric ascii { sensitive; };
+
+type Expiry = fixed(4) numeric ascii { sensitive; };
+
+type Track2 = llvar(37) track ascii { sensitive; };
+
+type PinBlock = bytes(8) { sensitive; };
+
+type Amount = fixed(12) numeric ascii;
+
+type Reference = fixed(12) alphanumeric ascii;
+
+message AuthorizationRequest {
+  mti = "0100";
+
+   9: pan           Pan;
+   3: processing    fixed(6) numeric;
+   4: amount        Amount;
+   7: transmission  fixed(10) numeric;
+  11: stan          Trace;
+  12: localTime     fixed(6) numeric;
+  13: localDate     fixed(4) numeric;
+  14: expiry        Expiry;
+  18: merchantType  fixed(4) numeric;
+  22: entryMode     fixed(3) numeric;
+  25: conditionCode fixed(2) numeric;
+  32: acquirer      llvar(11) numeric;
+  35: track2        Track2;
+  37: reference     Reference;
+  41: terminal      fixed(8) alphanumeric;
+  42: merchant      fixed(15) alphanumeric;
+  43: merchantName  fixed(40) alphanumeric;
+  49: currency      fixed(3) numeric;
+  52: pinBlock      PinBlock;
+}
+
+message AuthorizationResponse {
+  mti = "0110";
+
+   3: processing   fixed(6) numeric;
+   4: amount       Amount;
+   7: transmission fixed(10) numeric;
+  11: stan         Trace;
+  12: localTime    fixed(6) numeric;
+  13: localDate    fixed(4) numeric;
+  37: reference    Reference;
+  38: approval     fixed(6) alphanumeric;
+  39: response     fixed(2) numeric;
+  41: terminal     fixed(8) alphanumeric;
+  49: currency     fixed(3) numeric;
+  54: balance      lllvar(120) alphanumeric;
+}

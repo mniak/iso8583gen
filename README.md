@@ -50,7 +50,19 @@ Set `Stan` to a pointer to a six-digit string; `nil` omits the field. Keep
 application code in separate files. The generator only replaces `*.iso.go`
 files bearing its generated header.
 
-To regenerate and run the streaming example, use the nested examples module:
+To regenerate and run the examples, use the nested examples module. Every
+directory with generated code has a Makefile holding the command that wrote it;
+the Makefile in `examples/` drives all of them:
+
+```sh
+cd examples
+make            # regenerate every example
+make run        # regenerate and run all of them
+make run-tcp    # run one of them
+make test
+```
+
+The same without make:
 
 ```sh
 cd examples
@@ -58,7 +70,29 @@ go generate ./pipe
 go run ./pipe
 go run ./custom-format
 go run ./ondari
+go run ./tcp
 go run ./catalog
+```
+
+The [TCP example](examples/tcp) is a client and a server exchanging generated
+`AuthorizationRequest` and `AuthorizationResponse` messages over a socket,
+framed by a two-byte length prefix and correlated by field 11 through
+`contrib/ondari`. The schema carries the fields a card purchase usually does:
+PAN, expiry, track 2, PIN block, processing code, amounts, transmission and
+local date and time, merchant category code, POS entry mode, acquirer and
+retrieval reference number, terminal, merchant and currency, answered with a
+response code, an approval code and an available balance. The PANs are the
+public test numbers of their brands, and the server logs each request through
+an observer that keeps only the last four digits of the PAN and hides every
+other value the schema marks as `sensitive`. It sends three authorizations at
+once over one connection, so the responses arrive out of order and each one
+still reaches its caller. The code is split by role: `protocol.go` is the wire
+contract both sides share, `client.go` is the terminal and `host.go` is the
+host. The two sides can also run apart:
+
+```sh
+go run ./tcp -serve 127.0.0.1:1500
+go run ./tcp -connect 127.0.0.1:1500
 ```
 
 The [schema catalog](examples/catalog) contains 16 runnable cases. From `examples/`,
