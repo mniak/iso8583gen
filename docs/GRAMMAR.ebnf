@@ -1,0 +1,79 @@
+(* iso8583gen/1 Formal Grammar in ISO/IEC 14977 EBNF *)
+
+schema_file     = [ syntax_decl ] , package_decl , { option_decl } , { top_decl } , EOF ;
+
+syntax_decl     = "syntax" , "=" , string_lit , ";" ;
+package_decl    = "package" , ident , ";" ;
+option_decl     = "option" , ident , "=" , option_value , ";" ;
+option_value    = string_lit | int_lit | bool_lit | ident ;
+
+top_decl        = type_decl | message_decl ;
+
+type_decl       = "type" , ident , "=" , type_expr , [ ";" ] ;
+
+message_decl    = "message" , ident , "{" , { message_item } , "}" ;
+message_item    = mti_attr | bitmap_attr | field_decl ;
+mti_attr        = "mti" , "=" , string_lit , ";" ;
+bitmap_attr     = "bitmap" , "=" , ( "binary" | "hex" ) , ";" ;
+field_decl      = int_lit , ":" , ident , type_expr , [ field_opts ] , ";" ;
+
+type_expr       = scalar_type
+                | struct_type
+                | tlv_type
+                | union_type
+                | custom_type
+                | ident , [ field_opts ] ;
+
+scalar_type     = bytes_type | sized_type ;
+bytes_type      = "bytes" , "(" , int_lit , ")" , [ encoding ] , [ field_opts ] ;
+sized_type      = len_kind , "(" , int_lit , ")" , [ content_class ] , [ encoding ] , [ field_opts ] ;
+
+len_kind        = "fixed" | "llvar" | "lllvar" | "llllvar" ;
+content_class   = "numeric" | "alpha" | "alphanumeric" | "binary" | "hex" ;
+encoding        = "ascii" | "ebcdic" | "bcd" | "binary" | "hex" ;
+
+field_opts      = "{" , { field_opt } , "}" ;
+field_opt       = pad_opt | length_opt ;
+pad_opt         = "pad" , ( "left" | "right" ) , string_lit , ";" ;
+length_opt      = "length" , ( "ascii" | "ebcdic" | "bcd" | "binary" ) , ";" ;
+
+struct_type     = "struct" , "{" , { struct_field } , "}" ;
+struct_field    = int_lit , ":" , ident , type_expr , [ ";" ] ;
+
+tlv_type        = "tlv" , [ tlv_params ] , "{" , { tlv_field } , "}" ;
+tlv_params      = "(" , tlv_param , { "," , tlv_param } , ")" ;
+tlv_param       = "tag" , ":" , int_lit
+                | "length" , ":" , ( "ber" | "binary" | "bcd" | "ascii" ) ;
+tlv_field       = hex_lit , ":" , ident , type_expr , [ ";" ] ;
+
+union_type      = switch_union | pred_union ;
+switch_union    = "union" , "(" , "by" , ":" , expr , ")" , "{" , { switch_arm } , [ default_arm ] , "}" ;
+switch_arm      = literal , { "," , literal } , ":" , type_expr , [ ";" ] ;
+pred_union      = "union" , "{" , { pred_arm } , [ default_arm ] , "}" ;
+pred_arm        = expr , ":" , type_expr , [ ";" ] ;
+default_arm     = "default" , ":" , type_expr , [ ";" ] ;
+
+custom_type     = "custom" , "(" , string_lit , { "," , literal } , ")" ;
+
+expr            = or_expr ;
+or_expr         = and_expr , { "||" , and_expr } ;
+and_expr        = cmp_expr , { "&&" , cmp_expr } ;
+cmp_expr        = unary_expr , [ ( "==" | "!=" ) , unary_expr
+                               | "in" , "[" , literal , { "," , literal } , "]" ] ;
+unary_expr      = "!" , unary_expr | primary_expr ;
+primary_expr    = field_ref | literal | "(" , expr , ")" ;
+
+field_ref       = ident , [ "[" , int_lit , ":" , int_lit , "]" ] ;
+
+literal         = string_lit | hex_lit | int_lit | bool_lit ;
+bool_lit        = "true" | "false" ;
+
+ident           = ( letter | "_" ) , { letter | digit | "_" } ;
+int_lit         = digit , { digit } ;
+hex_lit         = "0" , ( "x" | "X" ) , hex_digit , { hex_digit } ;
+string_lit      = '"' , { string_char | escape_seq } , '"' ;
+escape_seq      = "\\" , ( '"' | "\\" | "n" | "r" | "t" | "x" , hex_digit , hex_digit ) ;
+
+letter          = "A".."Z" | "a".."z" ;
+digit           = "0".."9" ;
+hex_digit       = digit | "A".."F" | "a".."f" ;
