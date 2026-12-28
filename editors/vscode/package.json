@@ -1,0 +1,66 @@
+{
+  "name": "iso8583gen",
+  "displayName": "ISO 8583 Schemas",
+  "description": "Syntax highlighting and language server support for iso8583gen schemas.",
+  "publisher": "mniak",
+  "version": "0.0.1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mniak/iso8583gen.git",
+    "directory": "editors/vscode"
+  },
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages"],
+  "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Syntax highlighting is available, but the language server requires workspace trust."
+    }
+  },
+  "contributes": {
+    "languages": [{
+      "id": "iso8583",
+      "aliases": ["ISO 8583", "iso8583"],
+      "extensions": [".iso8583"],
+      "configuration": "./language-configuration.json"
+    }],
+    "grammars": [{
+      "language": "iso8583",
+      "scopeName": "source.iso8583",
+      "path": "./syntaxes/iso8583.tmLanguage.json"
+    }],
+    "configuration": {
+      "title": "ISO 8583",
+      "properties": {
+        "iso8583.server.path": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to iso8583lsp. Leave empty to use the bundled executable or PATH. Reload the window after changing this setting."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc",
+    "build": "npm run compile && go build -o bin/ ../../cmd/iso8583lsp",
+    "vscode:prepublish": "npm run build",
+    "package": "vsce package --out iso8583gen.vsix",
+    "test": "npm run compile && node --test test/grammar.test.js",
+    "smoke": "npm run build && node test/run.js"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.0",
+    "@types/vscode": "1.85.0",
+    "@vscode/test-electron": "^2.5.2",
+    "@vscode/vsce": "^3.6.0",
+    "typescript": "^5.9.3",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.2.0"
+  }
+}

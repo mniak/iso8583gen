@@ -13,7 +13,8 @@ type Error struct {
 	Pos token.Position
 	// Msg is the human-readable diagnostic, lower-case and without a
 	// trailing period.
-	Msg string
+	Msg      string
+	Previous token.Position
 }
 
 // Error renders the diagnostic as "file:line:column: message".

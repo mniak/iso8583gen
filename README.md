@@ -2,6 +2,14 @@
 
 A declarative schema language, Go code generator and runtime for ISO 8583 messages.
 
+## VS Code
+
+The [VS Code extension](editors/vscode/README.md) bundles the Go language
+server for `*.iso8583` files. It supports rename, definition and reference
+navigation, diagnostics, completion, hover, Outline, highlighting and formatting.
+For other LSP clients, install `go install ./cmd/iso8583lsp` and launch
+`iso8583lsp` over stdio.
+
 ## Quick start
 
 With Go 1.26 or newer, save this schema as `echo.iso8583`:

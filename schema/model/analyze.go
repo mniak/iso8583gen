@@ -41,7 +41,7 @@ func Analyze(f *ast.File) (*Schema, error) {
 	a.checkName(f.Package.Name, "package")
 	a.options = a.fileOptions(f.Options)
 	s.Options = a.options
-	seen := map[string]bool{}
+	seen := map[string]token.Position{}
 	for _, decl := range f.Decls {
 		var name token.Token
 		switch d := decl.(type) {
@@ -54,10 +54,7 @@ func Analyze(f *ast.File) (*Schema, error) {
 			name = d.Name
 		}
 		a.checkName(name, "declaration")
-		if seen[name.Literal] {
-			a.report(name.Pos, "duplicate declaration %q", name.Literal)
-		}
-		seen[name.Literal] = true
+		checkDuplicate(&a, seen, name.Literal, name.Pos, "declaration %q", name.Literal)
 	}
 	for _, decl := range f.Decls {
 		switch d := decl.(type) {
@@ -77,6 +74,14 @@ func Analyze(f *ast.File) (*Schema, error) {
 		return nil, a.errs
 	}
 	return s, nil
+}
+
+func checkDuplicate[K comparable](a *analyzer, seen map[K]token.Position, key K, pos token.Position, label string, args ...any) {
+	if first, ok := seen[key]; ok {
+		a.errs = append(a.errs, Error{Pos: pos, Previous: first, Msg: fmt.Sprintf("duplicate "+label, args...)})
+	} else {
+		seen[key] = pos
+	}
 }
 
 func (a *analyzer) report(pos token.Position, msg string, args ...any) {
@@ -154,7 +159,7 @@ func (a *analyzer) typ(x ast.TypeExpr, extra []ast.FieldOption) *Type {
 }
 
 func (a *analyzer) fields(decls []ast.FieldDecl, parent *Type) []Field {
-	names := map[string]bool{}
+	names := map[string]token.Position{}
 	numbers := map[int]token.Position{}
 	var fields []Field
 	var prev int
@@ -162,10 +167,7 @@ func (a *analyzer) fields(decls []ast.FieldDecl, parent *Type) []Field {
 	for _, d := range decls {
 		name := d.Name.Literal
 		a.checkName(d.Name, "field")
-		if names[name] {
-			a.report(d.Name.Pos, "duplicate field name %q", name)
-		}
-		names[name] = true
+		checkDuplicate(a, names, name, d.Name.Pos, "field name %q", name)
 		pos := d.Number.Pos
 		n, err := strconv.Atoi(d.Number.Literal)
 		label := "field number"
@@ -194,10 +196,7 @@ func (a *analyzer) fields(decls []ast.FieldDecl, parent *Type) []Field {
 				a.report(pos, "TLV tag does not fit in %d bytes", parent.TagBytes)
 			}
 		}
-		if _, ok := numbers[n]; ok {
-			a.report(pos, "duplicate %s %s", label, d.Number.Literal)
-		}
-		numbers[n] = pos
+		checkDuplicate(a, numbers, n, pos, "%s %s", label, d.Number.Literal)
 		fields = append(fields, Field{Pos: pos, Name: name, Number: n, Type: a.typ(d.Type, d.Options)})
 	}
 	if pos, ok := numbers[65]; ok && tertiary {

@@ -57,12 +57,9 @@ func (a *analyzer) scalar(t *Type, v *ast.ScalarType) {
 }
 
 func (a *analyzer) apply(t *Type, opts []ast.FieldOption) {
-	seen := map[token.Kind]bool{}
+	seen := map[token.Kind]token.Position{}
 	for _, o := range opts {
-		if seen[o.Kind] {
-			a.report(o.Pos(), "duplicate field option %s", o.Kind)
-		}
-		seen[o.Kind] = true
+		checkDuplicate(a, seen, o.Kind, o.Pos(), "field option %s", o.Kind)
 		switch o.Kind {
 		case token.SENSITIVE:
 			if t.Kind != Scalar && t.Kind != Custom {

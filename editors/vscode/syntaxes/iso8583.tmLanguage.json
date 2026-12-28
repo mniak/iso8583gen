@@ -1,0 +1,31 @@
+{
+  "scopeName": "source.iso8583",
+  "patterns": [
+    { "name": "comment.line.double-slash.iso8583", "match": "//.*$" },
+    { "name": "comment.block.iso8583", "begin": "/\\*", "end": "\\*/" },
+    {
+      "name": "string.quoted.double.iso8583",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        { "name": "constant.character.escape.iso8583", "match": "\\\\(?:x[0-9a-fA-F]{2}|[nrt\"\\\\])" }
+      ]
+    },
+    {
+      "match": "\\b(message|type)\\s+([A-Za-z_][A-Za-z_0-9]*)",
+      "captures": {
+        "1": { "name": "keyword.declaration.iso8583" },
+        "2": { "name": "entity.name.type.iso8583" }
+      }
+    },
+    { "name": "keyword.declaration.iso8583", "match": "\\b(syntax|package|option|message|type)\\b" },
+    { "name": "keyword.control.iso8583", "match": "\\b(by|default|in)\\b" },
+    { "name": "storage.type.iso8583", "match": "\\b(struct|tlv|union|custom|bytes|fixed|l{1,4}var)\\b" },
+    { "name": "storage.modifier.iso8583", "match": "\\b(pad|left|right|length|sensitive|tag|mti|mti_encoding|bitmap)\\b" },
+    { "name": "support.type.iso8583", "match": "\\b(numeric|alpha|alphanumeric|binary|hex|signed_numeric|track|ascii|ebcdic|ebcdic_hex|bcd|ber)\\b" },
+    { "name": "constant.language.boolean.iso8583", "match": "\\b(true|false)\\b" },
+    { "name": "constant.numeric.iso8583", "match": "\\b(0[xX][a-fA-F0-9]+|[0-9]+)\\b" },
+    { "name": "keyword.operator.iso8583", "match": "==|!=|&&|\\|\\||[=!]" },
+    { "name": "variable.other.iso8583", "match": "\\b[A-Za-z_][A-Za-z_0-9]*\\b" }
+  ]
+}

@@ -11,12 +11,9 @@ import (
 )
 
 func (a *analyzer) unique(opts []ast.Option) {
-	seen := map[string]bool{}
+	seen := map[string]token.Position{}
 	for _, o := range opts {
-		if seen[o.Name.Literal] {
-			a.report(o.Name.Pos, "duplicate option %q", o.Name.Literal)
-		}
-		seen[o.Name.Literal] = true
+		checkDuplicate(a, seen, o.Name.Literal, o.Name.Pos, "option %q", o.Name.Literal)
 	}
 }
 
