@@ -72,6 +72,10 @@ Try F2 on `Trace` in `authorization.iso8583` to update both messages, then try
 it on `stan` to rename just one field. In `selector.iso8583`, use F12 on
 `processing` inside the union to jump to the field declaration.
 
+The [language server playground](examples/lsp) holds two larger schemas written
+for the editor rather than the runtime, with a guided tour of rename, navigation,
+hover, completion, Outline and diagnostics.
+
 ## Working with messages
 
 - `schema/parser` parses schema text and `schema/model` resolves references and

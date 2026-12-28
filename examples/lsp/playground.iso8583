@@ -1,0 +1,160 @@
+syntax = "iso8583gen/1";
+package playground;
+option go_package = "example.com/playground";
+option bitmap = hex;
+option mti_encoding = ascii;
+option ebcdic_codepage = "cp037";
+option length_encoding = ascii;
+
+// Alias chain: Stan -> Trace -> fixed(6) numeric ascii.
+type Trace = fixed(6) numeric ascii;
+
+type Stan = Trace;
+
+// Forward reference: Reference resolves to a struct declared further below.
+type Reference = OriginalData;
+
+type Pan = llvar(19) numeric ascii { sensitive; };
+
+type Amount = fixed(12) numeric ascii;
+
+type Currency = fixed(3) numeric ascii;
+
+type Text = lllvar(999) alphanumeric ascii;
+
+type Mac = bytes(8);
+
+type HexMac = bytes(8) hex;
+
+type BcdAmount = fixed(11) numeric bcd { pad left "0"; };
+
+type NetAmount = fixed(13) signed_numeric ascii;
+
+type Track2 = llvar(37) track bcd {
+  length bcd;
+  pad right "F";
+  sensitive;
+};
+
+type EbcdicTerminal = fixed(15) alphanumeric ebcdic { pad right " "; };
+
+type RiskScore = custom("playground.RiskScore", "v2");
+
+type Purchase = struct {
+  1: terminal fixed(8) alphanumeric ascii;
+  2: fee      fixed(6) numeric ascii;
+};
+
+type CashAdvance = struct {
+  1: atm    fixed(8) alphanumeric ascii;
+  2: surchg fixed(6) numeric ascii;
+};
+
+type Refund = struct {
+  1: originalReference fixed(12) alphanumeric ascii;
+  2: refundAmount      Amount;
+};
+
+// Switch union used by a single message, so its selector can be renamed.
+type Routing = union(by: processing[0:2]) {
+  "00": Purchase;
+  "01": CashAdvance;
+  "20", "21": Refund;
+  default: Text;
+};
+
+// BER-TLV, the default when no parameters are given.
+type Emv = tlv {
+  0x9F26: cryptogram bytes(8);
+  0x9F27: cid        bytes(1);
+  0x9F02: chipAmount BcdAmount;
+  0x5F2A: chipCurr   Currency;
+    0x95: tvr        bytes(5);
+};
+
+// TLV with an explicit tag width and length encoding.
+type LoyaltyRewards = tlv(tag: 2, length: ascii) {
+  0x0101: member fixed(8) alphanumeric ascii { sensitive; };
+  0x0102: points fixed(6) numeric ascii;
+  0x0103: notes  Text;
+};
+
+// Nested scopes: this struct declares its own transmission and its own union,
+// whose selector resolves inside the struct and not in the enclosing message.
+type OriginalData = struct {
+  1: originalMti  fixed(4) numeric ascii;
+  2: originalStan Trace;
+  3: transmission fixed(10) numeric ascii;
+  4: acquirer     fixed(11) numeric ascii;
+  5: detail       union(by: originalMti[0:2]) {
+    "01": struct {
+      1: reasonCode fixed(2) numeric ascii;
+      2: flags      bytes(2) hex;
+    };
+    default: bytes(4);
+  };
+};
+
+message Authorization {
+  mti          = "0100";
+  mti_encoding = ascii;
+  bitmap       = hex;
+
+   2: pan          Pan;
+   3: processing   fixed(6) numeric ascii;
+   4: amount       Amount;
+   7: transmission fixed(10) numeric ascii;
+  11: stan         Trace;
+  22: entryMode    fixed(3) numeric ascii;
+  35: track2       Track2;
+  41: terminal     EbcdicTerminal;
+  48: routing      Routing;
+  49: currency     Currency;
+  55: icc          Emv;
+  64: mac          Mac;
+}
+
+message Approval {
+  mti    = "0110";
+  bitmap = hex;
+
+  11: stan     Trace;
+  38: approval fixed(6) alphanumeric ascii;
+  39: response fixed(2) numeric ascii;
+  54: balances Text;
+  63: rewards  LoyaltyRewards;
+  70: risk     RiskScore;
+}
+
+message Reversal {
+  mti    = "0400";
+  bitmap = hex;
+
+    3: processing  fixed(6) numeric ascii;
+    4: amount      Amount;
+   11: stan        Stan;
+   49: currency    Currency;
+   60: adjustment  union {
+    processing[0:2] == "00" && currency in ["840", "986"]: BcdAmount;
+    !(processing[0:2] in ["20", "21"]) || mti != "0400": NetAmount;
+    default: Amount;
+  };
+   90: original    OriginalData;
+   95: replacement Reference;
+  128: mac         HexMac;
+  129: region      fixed(2) alpha ascii;
+  192: sequence    lvar(9) numeric bcd;
+}
+
+message ChipAdvice {
+  mti          = "0220";
+  mti_encoding = bcd;
+  bitmap       = binary;
+
+   4: amount   BcdAmount;
+  11: stan     Stan;
+  49: currency Currency;
+  55: icc      Emv;
+  62: payload  llllvar(4096) binary { length binary; };
+  64: mac      Mac;
+}

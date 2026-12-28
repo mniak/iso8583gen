@@ -1,0 +1,55 @@
+package scoping;
+option bitmap = hex;
+
+type Trace = fixed(6) numeric ascii;
+
+// Shared union: both messages below declare a kind field, so this selector
+// can refer to two different declarations and cannot be renamed safely.
+type Choice = union(by: kind) {
+  "A": fixed(4) numeric ascii;
+  "B": struct {
+    1: head bytes(1);
+    2: tail bytes(3);
+  };
+  default: bytes(4);
+};
+
+type Wrapper = Choice;
+
+message First {
+  mti = "0200";
+
+   2: kind    fixed(1) alphanumeric ascii;
+  11: stan    Trace;
+  48: variant Choice;
+}
+
+message Second {
+  mti = "0210";
+
+   2: kind    fixed(1) alphanumeric ascii;
+  11: stan    Trace;
+  48: variant Wrapper;
+}
+
+// Three nested declarations of code, each in its own scope, plus two unions
+// that resolve their selector in the nearest scope that declares it.
+message Shadowing {
+  mti = "0800";
+
+   2: code   fixed(2) numeric ascii;
+   3: outer  struct {
+    1: code   fixed(2) numeric ascii;
+    2: nested struct {
+      1: code  fixed(2) numeric ascii;
+      2: value union(by: code[0:1]) {
+        "1": bytes(1);
+        default: bytes(2);
+      };
+    };
+  };
+  11: choice union(by: code[0:1]) {
+    "9": bytes(1);
+    default: bytes(2);
+  };
+}
