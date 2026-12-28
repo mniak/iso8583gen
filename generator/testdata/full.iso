@@ -1,0 +1,31 @@
+package bank;
+option bitmap = ebcdic_hex;
+option mti_encoding = bcd;
+option ebcdic_codepage = "cp1047";
+
+type Pan = lvar(9) numeric bcd { pad right "F"; length bcd; sensitive; };
+type Mac = bytes(2);
+type Purchase = struct {
+  1: id fixed(3) alphanumeric ebcdic;
+  2: check Mac;
+};
+type Risk = custom("risk", "\"; func init(){} //\n", 0xB, true);
+type Extra = union(by: proc[0:2]) {
+  "00", "01": Purchase;
+  default: Mac;
+};
+type Tags = tlv { 0x9F26: cryptogram Mac; };
+type Emv = Tags;
+message Authorization {
+  mti = "0100";
+  2: pan Pan;
+  3: proc fixed(6) numeric ascii;
+  4: extra Extra;
+  5: info union {
+    proc[0:2] in ["00", "02"] && mti == "0100": llvar(20) alpha;
+    default: bytes(1);
+  };
+  48: risk Risk;
+  55: emv Emv;
+}
+message Reply { mti = "0110"; 70: data tlv(tag: 2, length: ascii) { 0x0101: item Purchase; }; }

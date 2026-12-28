@@ -1,0 +1,9 @@
+package main;
+
+option bitmap = binary;
+
+message NetworkRequest {
+  mti = "0800";
+  11: stan fixed(6) numeric ascii;
+  70: code fixed(3) numeric ascii;
+}

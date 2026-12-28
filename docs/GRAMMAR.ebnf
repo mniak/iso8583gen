@@ -4,8 +4,10 @@ schema_file     = [ syntax_decl ] , package_decl , { option_decl } , { top_decl 
 
 syntax_decl     = "syntax" , "=" , string_lit , ";" ;
 package_decl    = "package" , ident , ";" ;
-option_decl     = "option" , ident , "=" , option_value , ";" ;
-option_value    = string_lit | int_lit | bool_lit | ident ;
+option_decl     = "option" , option_word , "=" , option_value , ";" ;
+option_word     = ident | keyword ;
+keyword         = ? reserved word from SPEC section 2.2, including true and false ? ;
+option_value    = string_lit | int_lit | option_word ;
 
 top_decl        = type_decl | message_decl ;
 
@@ -59,7 +61,7 @@ pred_union      = "union" , "{" , { pred_arm } , [ default_arm ] , "}" ;
 pred_arm        = expr , ":" , type_expr , [ ";" ] ;
 default_arm     = "default" , ":" , type_expr , [ ";" ] ;
 
-custom_type     = "custom" , "(" , string_lit , { "," , literal } , ")" ;
+custom_type     = "custom" , "(" , string_lit , { "," , literal } , ")" , [ field_opts ] ;
 
 expr            = or_expr ;
 or_expr         = and_expr , { "||" , and_expr } ;
@@ -69,7 +71,7 @@ cmp_expr        = unary_expr , [ ( "==" | "!=" ) , unary_expr
 unary_expr      = "!" , unary_expr | primary_expr ;
 primary_expr    = field_ref | literal | "(" , expr , ")" ;
 
-field_ref       = ident , [ "[" , int_lit , ":" , int_lit , "]" ] ;
+field_ref       = ( ident | "mti" ) , [ "[" , int_lit , ":" , int_lit , "]" ] ;
 
 literal         = string_lit | hex_lit | int_lit | bool_lit ;
 bool_lit        = "true" | "false" ;

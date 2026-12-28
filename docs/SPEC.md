@@ -132,7 +132,7 @@ A scalar type specifies:
    - `bcd` — packed binary-coded decimal (2 digits per byte). An odd digit count needs one pad nibble; see §4.2.1.
    - `binary` — raw bytes (default for `binary` / `bytes(N)`).
    - `hex` — ASCII-encoded uppercase hexadecimal (2 ASCII bytes per raw byte).
-4. **Optional attributes** in trailing `{ ... }` or inline modifiers:
+4. **Optional attributes** in trailing `{ ... }`:
    - `pad left "0"` / `pad right " "` — padding direction and single-byte pad character for `fixed(N)` values shorter than `N`. Default: `pad left "0"` for `numeric` and `signed_numeric`, `pad right " "` for `alpha` and `alphanumeric`, no padding for `binary`.
    - `length ascii|ebcdic|bcd|binary` — overrides length prefix encoding for `lvar`/`llvar`/`lllvar`/`llllvar`.
    - `sensitive;` — marks the value as sensitive (see §4.2.2).
@@ -149,7 +149,7 @@ For `bcd` encodings, `pad` selects **nibble alignment** rather than character pa
 
 #### 4.2.2 Sensitive values
 
-Any scalar field or subfield may carry the `sensitive` attribute:
+Any scalar or custom field or subfield may carry the `sensitive` attribute:
 
 ```iso8583
 type Pan   = llvar(19) numeric ascii { sensitive; };
@@ -182,8 +182,8 @@ A `struct` describes a sequence of positional subfields packed back-to-back with
 ```iso8583
 type CardData = struct {
   1: Country  fixed(3) numeric ascii;
-  2: Flags    bytes(2) bcd;
-  3: Sequence fixed(4) numeric binary;
+  2: Flags    bytes(2);
+  3: Sequence fixed(4) numeric bcd;
 }
 ```
 
@@ -201,7 +201,7 @@ A `tlv` type describes a sequence of Tag-Length-Value entries (such as EMV field
 
 ```iso8583
 type Emv = tlv {
-  0x9F26: Cryptogram bytes(8) hex;
+  0x9F26: Cryptogram bytes(8);
   0x9F27: CidByte    bytes(1);
   0x95:   Tvr        bytes(5);
 }
@@ -212,7 +212,7 @@ Optional TLV header parameters:
 ```iso8583
 type CustomTlv = tlv(tag: 2, length: ascii) {
   0x0101: TerminalId fixed(8) alphanumeric ascii;
-  0x0102: Payload    binary;
+  0x0102: Payload    bytes(16);
 }
 ```
 
@@ -296,7 +296,7 @@ message Authorization {
         "01": Cash;
         default: Text;
       };
-  70: custom   custom("acme.RiskScore");
+  70: risk     custom("acme.RiskScore");
 }
 ```
 
