@@ -12,10 +12,14 @@ top_decl        = type_decl | message_decl ;
 type_decl       = "type" , ident , "=" , type_expr , [ ";" ] ;
 
 message_decl    = "message" , ident , "{" , { message_item } , "}" ;
-message_item    = mti_attr | bitmap_attr | field_decl ;
+message_item    = mti_attr | mti_encoding_attr | bitmap_attr | field_decl ;
 mti_attr        = "mti" , "=" , string_lit , ";" ;
-bitmap_attr     = "bitmap" , "=" , ( "binary" | "hex" ) , ";" ;
+mti_encoding_attr = "mti_encoding" , "=" , mti_encoding , ";" ;
+bitmap_attr     = "bitmap" , "=" , bitmap_encoding , ";" ;
 field_decl      = int_lit , ":" , ident , type_expr , [ field_opts ] , ";" ;
+
+mti_encoding    = "ascii" | "ebcdic" | "bcd" ;
+bitmap_encoding = "binary" | "hex" | "ebcdic_hex" ;
 
 type_expr       = scalar_type
                 | struct_type
@@ -28,14 +32,16 @@ scalar_type     = bytes_type | sized_type ;
 bytes_type      = "bytes" , "(" , int_lit , ")" , [ encoding ] , [ field_opts ] ;
 sized_type      = len_kind , "(" , int_lit , ")" , [ content_class ] , [ encoding ] , [ field_opts ] ;
 
-len_kind        = "fixed" | "llvar" | "lllvar" | "llllvar" ;
-content_class   = "numeric" | "alpha" | "alphanumeric" | "binary" | "hex" ;
+len_kind        = "fixed" | "lvar" | "llvar" | "lllvar" | "llllvar" ;
+content_class   = "numeric" | "alpha" | "alphanumeric" | "binary" | "hex"
+                | "signed_numeric" | "track" ;
 encoding        = "ascii" | "ebcdic" | "bcd" | "binary" | "hex" ;
 
 field_opts      = "{" , { field_opt } , "}" ;
-field_opt       = pad_opt | length_opt ;
-pad_opt         = "pad" , ( "left" | "right" ) , string_lit , ";" ;
+field_opt       = pad_opt | length_opt | sensitive_opt ;
+pad_opt         = "pad" , ( "left" | "right" ) , [ string_lit ] , ";" ;
 length_opt      = "length" , ( "ascii" | "ebcdic" | "bcd" | "binary" ) , ";" ;
+sensitive_opt   = "sensitive" , ";" ;
 
 struct_type     = "struct" , "{" , { struct_field } , "}" ;
 struct_field    = int_lit , ":" , ident , type_expr , [ ";" ] ;

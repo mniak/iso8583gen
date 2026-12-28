@@ -30,11 +30,12 @@ Keywords are reserved identifiers:
 ```
 syntax   package  option   type     message
 struct   tlv      union    custom   by       default
-fixed    llvar    lllvar   llllvar  bytes
+fixed    lvar     llvar    lllvar   llllvar  bytes
 numeric  alpha    alphanumeric  binary  hex
-ascii    ebcdic   bcd
-pad      left     right    char
-mti      bitmap   tag      length   ber
+signed_numeric    track
+ascii    ebcdic   bcd      ebcdic_hex
+pad      left     right    char     sensitive
+mti      mti_encoding      bitmap   tag      length   ber
 true     false    in
 ```
 
@@ -80,9 +81,10 @@ message Authorization {
 | Option | Value Type | Meaning |
 | --- | --- | --- |
 | `go_package` | string | Target Go import path / package name hint for generated code. |
-| `bitmap` | `binary` or `hex` | Default bitmap encoding for messages in this file. |
+| `bitmap` | `binary`, `hex`, or `ebcdic_hex` | Default bitmap encoding for messages in this file. |
+| `mti_encoding` | `ascii`, `ebcdic`, or `bcd` | Default MTI encoding for messages in this file (`ascii` default). |
 | `ebcdic_codepage` | string | Default EBCDIC codepage (`"cp037"` default, `"cp1047"` optional). |
-| `length_encoding` | `ascii`, `ebcdic`, `bcd`, `binary` | Default encoding for `llvar`/`lllvar`/`llllvar` length prefixes. |
+| `length_encoding` | `ascii`, `ebcdic`, `bcd`, `binary` | Default encoding for `lvar`/`llvar`/`lllvar`/`llllvar` length prefixes. |
 | `tag_bytes` | int (1..4) | Default tag width for non-BER TLV types. |
 | `tlv_length` | `ber`, `binary`, `bcd`, `ascii` | Default TLV length encoding (`"ber"` default). |
 
@@ -111,36 +113,66 @@ A scalar type specifies:
 
 1. **Length kind**:
    - `fixed(N)` — exact length `N` (characters for text encodings, bytes for `binary`/`hex`, digits for `bcd`). `N >= 1`.
+   - `lvar(max)` — 1-digit variable length prefix, maximum `max` (`1 <= max <= 9`).
    - `llvar(max)` — 2-digit variable length prefix, maximum `max` (`1 <= max <= 99`).
    - `lllvar(max)` — 3-digit variable length prefix, maximum `max` (`1 <= max <= 999`).
    - `llllvar(max)` — 4-digit variable length prefix, maximum `max` (`1 <= max <= 9999`).
    - `bytes(N)` — shorthand for `fixed(N) binary`.
 2. **Content class** (optional for `bytes(N)`):
-   - `numeric` — digits `'0'..'9'`.
-   - `alpha` — ASCII letters `'A'..'Z'`, `'a'..'z'`, and space.
-   - `alphanumeric` — printable ASCII characters (0x20..0x7E).
-   - `binary` — arbitrary raw bytes.
+   - `numeric` — digits `'0'..'9'` (ISO 8583 class `n`).
+   - `alpha` — ASCII letters `'A'..'Z'`, `'a'..'z'`, and space (class `a`).
+   - `alphanumeric` — printable ASCII characters (0x20..0x7E) (classes `an`, `ans`).
+   - `binary` — arbitrary raw bytes (class `b`).
    - `hex` — hexadecimal representation (`'0'..'9'`, `'A'..'F'`, `'a'..'f'`).
+   - `signed_numeric` — ISO 8583 class `x+n`: a leading sign character (`'C'` credit / `'D'` debit) followed by digits. The declared length counts the sign character, so `fixed(13) signed_numeric` is one sign plus 12 digits. Only `ascii` and `ebcdic` encodings are allowed.
+   - `track` — ISO 8583 class `z`: track 2/3 data using digits `'0'..'9'` plus the separators `'='`, `'D'`, and `'^'`. Allowed encodings are `ascii`, `ebcdic`, and `bcd`; under `bcd`, separators map to the nibbles `0xD` (`=`/`D`) and `0xC` (`^`).
 3. **Wire encoding** (defaults based on content class if omitted):
-   - `ascii` — 1 byte per character (default for `numeric`, `alpha`, `alphanumeric`, `hex`).
+   - `ascii` — 1 byte per character (default for `numeric`, `alpha`, `alphanumeric`, `hex`, `signed_numeric`, `track`).
    - `ebcdic` — 1 byte per character via configured EBCDIC codepage (`cp037` default).
-   - `bcd` — packed binary-coded decimal (2 digits per byte; odd digit counts left-pad with `0` nibble on encode and strip leading pad nibble according to length).
+   - `bcd` — packed binary-coded decimal (2 digits per byte). An odd digit count needs one pad nibble; see §4.2.1.
    - `binary` — raw bytes (default for `binary` / `bytes(N)`).
    - `hex` — ASCII-encoded uppercase hexadecimal (2 ASCII bytes per raw byte).
 4. **Optional attributes** in trailing `{ ... }` or inline modifiers:
-   - `pad left "0"` / `pad right " "` — padding direction and single-byte pad character for `fixed(N)` values shorter than `N`. Default: `pad left "0"` for `numeric`, `pad right " "` for `alpha` and `alphanumeric`, no padding for `binary`.
-   - `length ascii|ebcdic|bcd|binary` — overrides length prefix encoding for `llvar`/`lllvar`/`llllvar`.
+   - `pad left "0"` / `pad right " "` — padding direction and single-byte pad character for `fixed(N)` values shorter than `N`. Default: `pad left "0"` for `numeric` and `signed_numeric`, `pad right " "` for `alpha` and `alphanumeric`, no padding for `binary`.
+   - `length ascii|ebcdic|bcd|binary` — overrides length prefix encoding for `lvar`/`llvar`/`lllvar`/`llllvar`.
+   - `sensitive;` — marks the value as sensitive (see §4.2.2).
+
+#### 4.2.1 BCD nibble alignment
+
+For `bcd` encodings, `pad` selects **nibble alignment** rather than character padding:
+
+- `pad left` (default for `bcd` and `lbcd`) places the pad nibble `0x0` in the high nibble of the first byte, so `"123"` encodes as `0x01 0x23`. On decode, the leading nibble is dropped when the expected digit count is odd.
+- `pad right` places the pad nibble in the low nibble of the last byte, so `"123"` encodes as `0x12 0x30`. On decode, the trailing nibble is dropped when the expected digit count is odd.
+- The pad character, if given, must be a single hexadecimal digit (`"0"` default) and is used as the pad nibble value.
+- `lbcd` (BCD values whose declared length is a digit count rather than a byte count) follows the same rule: for `lvar`/`llvar`/`lllvar`/`llllvar` with `bcd` encoding, the length prefix always counts **digits**, and the payload occupies `ceil(digits / 2)` bytes.
+- Encoding is deterministic: a value shorter than its declared digit count is first character-padded per the content-class default, then nibble-aligned.
+
+#### 4.2.2 Sensitive values
+
+Any scalar field or subfield may carry the `sensitive` attribute:
+
+```iso8583
+type Pan   = llvar(19) numeric ascii { sensitive; };
+type Pin   = bytes(8) { sensitive; };
+```
+
+- `sensitive` has no effect on the wire format; encode and decode are byte-identical with or without it.
+- It marks the value for redaction in `iso8583.Observer` snapshots and in `cmd/iso8583dump` output. Redaction is applied by an explicit filter, so callers who need raw values can opt out.
+- `sensitive` may not be applied to `struct`, `tlv`, or `union` types directly; mark the individual members instead.
 
 Examples:
 
 ```iso8583
 type Stan     = fixed(6) numeric ascii;
-type Track2   = llvar(37) alphanumeric ascii;
+type Track2   = llvar(37) track ascii { sensitive; };
 type Mac      = bytes(8);
 type HexMac   = bytes(8) hex;
 type EbcdicId = fixed(15) alphanumeric ebcdic { pad right " "; };
 type BcdAmt   = fixed(12) numeric bcd;
+type OddBcd   = fixed(7) numeric bcd { pad right "0"; };
 type VarData  = lllvar(999) binary { length bcd; };
+type Entries  = lvar(9) numeric ascii;
+type NetAmt   = fixed(13) signed_numeric ascii;
 ```
 
 ### 4.3 Positional Binary / Structured Subfields (`struct`)
@@ -249,8 +281,9 @@ type RiskScore = custom("acme.RiskScore");
 
 ```iso8583
 message Authorization {
-  mti    = "0100";
-  bitmap = hex;
+  mti          = "0100";
+  mti_encoding = ascii;
+  bitmap       = hex;
 
   2:  pan      Pan;
   3:  proc     fixed(6) numeric ascii;
@@ -269,8 +302,9 @@ message Authorization {
 
 Rules:
 
-- `mti` is optional (string of 4 numeric ASCII digits). When set, `Marshal` writes it automatically and `Unmarshal` verifies it unless overridden by runtime options.
-- `bitmap` is optional (`binary` or `hex`; falls back to file-level option, then `binary`).
+- `mti` is optional (string of 4 decimal digits). When set, `Marshal` writes it automatically and `Unmarshal` verifies it unless overridden by runtime options.
+- `mti_encoding` is optional (`ascii`, `ebcdic`, or `bcd`; falls back to the file-level `mti_encoding` option, then `ascii`). It controls only the 4-digit MTI header: `ascii` and `ebcdic` occupy 4 bytes, `bcd` occupies 2 bytes.
+- `bitmap` is optional (`binary`, `hex`, or `ebcdic_hex`; falls back to file-level option, then `binary`).
 - Field numbers must be unique within a message and in range `1..192` (primary `1..64`, secondary `65..128`, tertiary `129..192`).
 - Field 1 is reserved for the secondary bitmap indicator and cannot be declared manually. Field 65 is reserved for the tertiary bitmap indicator when any field `> 128` is declared.
 - Field names must be unique within a message and valid identifiers.
@@ -278,14 +312,15 @@ Rules:
 
 ## 6. Wire Encoding Rules
 
-1. **MTI**: 4 bytes ASCII (`"0100"`).
+1. **MTI**: the 4 MTI digits encoded per `mti_encoding` — 4 bytes for `ascii` (`"0100"`), 4 bytes for `ebcdic` (`F0 F1 F0 F0` in cp037), 2 bytes for `bcd` (`0x01 0x00`).
 2. **Bitmap**:
-   - Primary bitmap covers fields `1..64` (8 bytes binary, or 16 uppercase hex ASCII bytes).
+   - Primary bitmap covers fields `1..64` (8 bytes binary, 16 uppercase hex ASCII bytes, or 16 uppercase hex EBCDIC bytes).
    - If any field in `65..128` is present, bit 1 is set and secondary bitmap (8 bytes binary / 16 hex) follows immediately.
    - If any field in `129..192` is present, bit 65 is set and tertiary bitmap (8 bytes binary / 16 hex) follows immediately.
+   - `ebcdic_hex` encodes exactly the same 16 hex characters as `hex`, but each character is translated through the configured EBCDIC codepage. Decoding accepts both uppercase and lowercase hex characters.
 3. **Fields**: for each set bit in ascending order:
    - `fixed(N)`: encoded directly to the wire representation of length `N`.
-   - `llvar` / `lllvar` / `llllvar`: decimal length prefix of width 2, 3, or 4 encoded with `length_encoding`, followed by the encoded payload.
+   - `lvar` / `llvar` / `lllvar` / `llllvar`: decimal length prefix of width 1, 2, 3, or 4 encoded with `length_encoding`, followed by the encoded payload. With `length bcd`, prefixes of width 1 and 2 occupy one byte and widths 3 and 4 occupy two bytes; with `length binary`, widths 1 and 2 occupy one byte and widths 3 and 4 occupy two big-endian bytes.
    - `struct`: concatenated encoded members in ascending index order.
    - `tlv`: concatenated TLV entries.
    - `union`: resolved arm encoded using that arm's wire rules.
@@ -302,12 +337,16 @@ Before code generation or runtime use, `schema/model` verifies:
 4. All type references resolve to a declared `type`.
 5. No type definition contains a cycle.
 6. Field numbers are unique, in `1..192`, and do not collide with reserved bitmap indicator bits (`1`, and `65` when fields `> 128` exist).
-7. `fixed(N)` and `bytes(N)` have `N >= 1`. `llvar` has `1 <= max <= 99`, `lllvar` has `1 <= max <= 999`, `llllvar` has `1 <= max <= 9999`.
-8. `mti`, if present, is exactly 4 decimal digits.
+7. `fixed(N)` and `bytes(N)` have `N >= 1`. `lvar` has `1 <= max <= 9`, `llvar` has `1 <= max <= 99`, `lllvar` has `1 <= max <= 999`, `llllvar` has `1 <= max <= 9999`.
+8. `mti`, if present, is exactly 4 decimal digits; `mti_encoding`, if present, is one of `ascii`, `ebcdic`, `bcd`.
 9. `tlv` tags are unique and positive.
 10. `struct` indices are unique, positive, and strictly increasing.
 11. `union` conditions reference existing fields in scope; for message fields, discriminant field numbers are strictly less than the union's field number.
 12. `custom` keys are non-empty strings.
+13. Content class and encoding are compatible: `signed_numeric` accepts only `ascii` and `ebcdic`; `track` accepts only `ascii`, `ebcdic`, and `bcd`; `numeric` accepts `ascii`, `ebcdic`, and `bcd`; `binary` accepts only `binary` and `hex`.
+14. `pad` on a `bcd` type uses a single hexadecimal pad digit (§4.2.1); `pad` on a text encoding uses a single-byte pad character.
+15. `sensitive` appears only on scalar and `custom` types, never on `struct`, `tlv`, or `union` types.
+16. `bitmap`, if present, is one of `binary`, `hex`, `ebcdic_hex`.
 
 All errors report source file, 1-based line, 1-based column, and a clear diagnostic message.
 
@@ -316,6 +355,8 @@ All errors report source file, 1-based line, 1-based column, and a clear diagnos
 - Indentation: 2 spaces.
 - One blank line between top-level declarations.
 - Header order: `syntax`, `package`, `option` declarations.
+- Message attribute order: `mti`, `mti_encoding`, `bitmap`, followed by a blank line before the first field.
 - Fields within `message` and `struct` preserve declaration order with aligned colons and type columns where practical.
+- Attribute blocks with a single attribute are printed inline (`{ sensitive; }`); blocks with two or more attributes are printed one attribute per line.
 - Hex tags formatted with `0x` prefix and uppercase hex digits (e.g., `0x9F26`).
 - Single trailing newline at EOF.
