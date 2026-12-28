@@ -1,0 +1,10 @@
+package extended;
+
+message Advice {
+  mti = "0620";
+
+   11: stan     fixed(6) numeric;
+  128: marker   bytes(2) hex;
+  129: region   fixed(2) alpha;
+  192: sequence lvar(9) numeric bcd;
+}

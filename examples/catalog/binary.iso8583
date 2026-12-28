@@ -1,0 +1,9 @@
+package attachment;
+
+message Receipt {
+  mti = "0230";
+
+  39: status    fixed(2) numeric;
+  48: reference lllvar(256) alphanumeric { length binary; };
+  62: payload   llllvar(4096) binary { length binary; };
+}

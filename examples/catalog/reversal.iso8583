@@ -1,0 +1,17 @@
+package reversals;
+
+type Original = struct {
+  1: originalMTI  fixed(4) numeric;
+  2: originalStan fixed(6) numeric;
+  3: transmission fixed(10) numeric;
+  4: acquirer     fixed(11) numeric;
+  5: forwarder    fixed(11) numeric;
+};
+
+message Reversal {
+  mti    = "0400";
+  bitmap = hex;
+
+  11: stan     fixed(6) numeric;
+  90: original Original;
+}

@@ -1,0 +1,17 @@
+package routing;
+
+type Cash = struct {
+  1: atm fixed(8) alphanumeric;
+  2: fee fixed(6) numeric;
+};
+
+message Financial {
+  mti = "0200";
+
+   3: processing fixed(6) numeric;
+  48: detail     union(by: processing[0:2]) {
+    "01": Cash;
+    "20", "21": fixed(12) alphanumeric;
+    default: llvar(40) alphanumeric;
+  };
+}

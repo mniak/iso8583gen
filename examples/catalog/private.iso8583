@@ -1,0 +1,10 @@
+package privatefields;
+
+message Loyalty {
+  mti = "0220";
+
+  63: rewards tlv(tag: 2, length: ascii) {
+    0x0101: member fixed(8) alphanumeric { sensitive; };
+    0x0102: points fixed(6) numeric;
+  };
+}

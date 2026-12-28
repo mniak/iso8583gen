@@ -1,0 +1,12 @@
+package settlement;
+
+type Balance = fixed(13) signed_numeric;
+
+message Reconciliation {
+  mti = "0500";
+
+  15: date    fixed(4) numeric;
+  74: credits fixed(10) numeric;
+  76: debits  fixed(10) numeric;
+  97: net     Balance;
+}

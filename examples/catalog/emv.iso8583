@@ -1,0 +1,11 @@
+package chip;
+
+message ChipData {
+  mti = "0200";
+
+  55: icc tlv {
+    0x9F02: amount   fixed(12) numeric bcd;
+    0x5F2A: currency fixed(3) numeric bcd;
+      0x95: tvr      bytes(5);
+  };
+}

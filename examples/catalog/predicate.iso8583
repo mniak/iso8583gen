@@ -1,0 +1,12 @@
+package pricing;
+
+message Quote {
+  mti = "0100";
+
+   3: processing fixed(6) numeric;
+  49: currency   fixed(3) numeric;
+  60: rate       union {
+    processing[0:2] == "00" && currency in ["840", "978"]: fixed(8) numeric bcd;
+    default: fixed(8) numeric ascii;
+  };
+}

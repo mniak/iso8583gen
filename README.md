@@ -58,7 +58,19 @@ go generate ./pipe
 go run ./pipe
 go run ./custom-format
 go run ./ondari
+go run ./catalog
 ```
+
+The [schema catalog](examples/catalog) contains 16 runnable cases. From `examples/`,
+run `go run ./catalog selector` to compare three branches of a union, or replace
+`selector` with `authorization`, `packed`, `mainframe`, `reversal`, `emv`, `private`,
+`predicate`, `settlement`, `tertiary`, `track` or `binary`. Each case parses its
+schema, encodes synthetic fields, decodes the message and verifies the bytes on
+re-encoding. The field view is masked, but the hex line contains the full payload.
+
+Try F2 on `Trace` in `authorization.iso8583` to update both messages, then try
+it on `stan` to rename just one field. In `selector.iso8583`, use F12 on
+`processing` inside the union to jump to the field declaration.
 
 ## Working with messages
 

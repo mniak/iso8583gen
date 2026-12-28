@@ -1,0 +1,13 @@
+package mainframe;
+option ebcdic_codepage = "cp1047";
+option mti_encoding = ebcdic;
+option bitmap = ebcdic_hex;
+option length_encoding = ebcdic;
+
+message SignOn {
+  mti = "0800";
+
+  11: stan       fixed(6) numeric ebcdic;
+  41: terminal   llvar(12) alphanumeric ebcdic;
+  70: management fixed(3) numeric ebcdic;
+}

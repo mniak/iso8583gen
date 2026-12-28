@@ -1,0 +1,12 @@
+package swipe;
+
+message ReadCard {
+  mti = "0100";
+
+  22: entry    fixed(3) numeric;
+  35: trackTwo llvar(37) track bcd {
+    length bcd;
+    pad right "F";
+    sensitive;
+  };
+}

@@ -1,0 +1,14 @@
+package packed;
+option mti_encoding = bcd;
+option length_encoding = bcd;
+
+message Purchase {
+  mti = "0200";
+
+   2: account  llvar(19) numeric bcd {
+    pad right "F";
+    sensitive;
+  };
+   4: amount   fixed(12) numeric bcd;
+  49: currency fixed(3) numeric bcd;
+}
